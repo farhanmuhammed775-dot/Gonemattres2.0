@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Admin Portal | G-one Mattress</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            950: '#020617',
+                            900: '#0f172a',
+                            800: '#1e293b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-brand-950 font-sans min-h-screen flex flex-col text-slate-100 antialiased">
+
+    <!-- Top Bar -->
+    <nav class="bg-[#06070b]/95 backdrop-blur-md sticky top-0 z-40 border-b border-white/5 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-3">
+                <img src="/logo.jpeg" alt="G-one Mattress Logo" class="h-9 sm:h-11 w-auto object-contain rounded-sm">
+                <span class="font-black text-lg sm:text-xl tracking-tight text-white">G-ONE <span class="text-amber-500">ADMIN</span></span>
+            </a>
+
+            <div class="flex items-center gap-3">
+                <a href="/" class="text-xs sm:text-sm font-bold text-slate-300 hover:text-amber-500 transition px-3 py-2">View Store</a>
+                <button id="logoutBtn" onclick="logoutAdmin()" class="hidden bg-red-950/40 hover:bg-red-900/40 text-red-400 border border-red-900/40 px-4 py-2 rounded-xl text-xs font-bold transition">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+        <!-- Loading State -->
+        <section id="loadingView" class="py-24 text-center">
+            <div class="inline-flex items-center gap-3 bg-slate-900 border border-slate-800 px-6 py-4 rounded-2xl text-sm font-semibold text-slate-300">
+                <svg class="animate-spin h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Checking authentication...
+            </div>
+        </section>
+
+        <!-- Login View (Supabase Auth Email + Password) -->
+        <section id="loginView" class="hidden max-w-md mx-auto py-12">
+            <div class="bg-slate-900 p-8 rounded-3xl shadow-2xl border border-slate-800">
+                <span class="text-[11px] font-black uppercase tracking-widest text-amber-500">Protected Portal</span>
+                <h1 class="text-2xl font-black text-white mt-1 mb-2">Admin Sign In</h1>
+                <p class="text-sm text-slate-400 mb-6">Sign in with your Supabase Auth admin email and password to manage the catalog.</p>
+
+                <div id="loginError" class="hidden mb-5 p-3.5 rounded-xl bg-red-950/60 border border-red-800/70 text-red-300 text-xs font-semibold"></div>
+
+                <form id="loginForm" onsubmit="signInAdmin(event)">
+                    <div class="mb-4">
+                        <label for="authEmail" class="block text-xs font-bold text-slate-400 tracking-wider uppercase mb-2">Admin Email</label>
+                        <input type="email" id="authEmail" required autocomplete="email" placeholder="admin@gonemattress.in" class="w-full bg-slate-950 rounded-xl border p-3.5 border-slate-800 text-white outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm font-semibold transition">
+                    </div>
+                    <div class="mb-6">
+                        <label for="authPassword" class="block text-xs font-bold text-slate-400 tracking-wider uppercase mb-2">Password</label>
+                        <input type="password" id="authPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-950 rounded-xl border p-3.5 border-slate-800 text-white outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm font-semibold transition">
+                    </div>
+                    <button type="submit" id="loginSubmitBtn" class="w-full bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 px-6 py-3.5 rounded-xl text-sm font-black transition shadow-lg shadow-amber-500/10">
+                        Sign In
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Authenticated Admin Dashboard -->
+        <section id="adminDashboard" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-xl">
+                <div>
+                    <h2 class="text-base sm:text-lg font-black text-white">Mattress Catalog Manager</h2>
+                    <p class="text-xs text-slate-400">Signed in as <span id="adminUserEmail" class="text-amber-400 font-semibold"></span></p>
+                </div>
+                <span class="text-[11px] font-mono text-emerald-400 bg-emerald-950/50 border border-emerald-800/50 px-3 py-1.5 rounded-xl">Supabase Auth Active</span>
+            </div>
+
+            <div id="dashboardBanner" class="hidden p-4 rounded-2xl text-xs font-semibold"></div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                <!-- Product Entry Form -->
+                <div class="xl:col-span-2 bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-800/80">
+                    <h3 id="formTitle" class="text-xl font-bold text-white mb-6 border-b pb-3 border-slate-800">Create New Mattress Entry</h3>
+
+                    <form id="productForm" onsubmit="handleFormSubmit(event)">
+                        <input type="hidden" id="productId">
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Product Title</label>
+                                <input type="text" id="productTitle" required placeholder="e.g., Signature Luxury Ortho Mattress" class="w-full bg-slate-950 rounded-xl border-slate-800 p-3.5 border text-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm font-semibold transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Category</label>
+                                <select id="productCategory" required class="w-full bg-slate-950 rounded-xl border border-slate-800 p-3.5 text-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm font-semibold transition">
+                                    <option value="BUFFALO GRIDEX PRO">BUFFALO GRIDEX PRO</option>
+                                    <option value="BUFFALO GRID PLUS">BUFFALO GRID PLUS</option>
+                                    <option value="BUFFALO ORIGINAL">BUFFALO ORIGINAL</option>
+                                    <option value="LATEX HYRICH">LATEX HYRICH</option>
+                                    <option value="MEMORY HYBRID">MEMORY HYBRID</option>
+                                    <option value="SPRING">SPRING</option>
+                                    <option value="MEDICATED">MEDICATED</option>
+                                    <option value="SEMI MEDICATED">SEMI MEDICATED</option>
+                                    <option value="KIDS PRO COMFORTER">KIDS PRO COMFORTER</option>
+                                    <option value="LATEX GOLD HYRICH PLUS">LATEX GOLD HYRICH PLUS</option>
+                                    <option value="FULL FOAM">FULL FOAM</option>
+                                    <option value="EUROTOP">EUROTOP</option>
+                                    <option value="PILLOW TOP">PILLOW TOP</option>
+                                    <option value="PILLOW">PILLOW</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+                            <div>
+                                <label class="block text-[10px] font-black text-amber-500 uppercase tracking-wider mb-1.5">Single Price (INR)</label>
+                                <input type="text" id="productPriceSingle" required placeholder="e.g., 9,999/-" class="w-full bg-slate-950 rounded-xl border-slate-800 p-3.5 border text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 outline-none text-xs font-bold transition">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-amber-500 uppercase tracking-wider mb-1.5">Double Price (INR)</label>
+                                <input type="text" id="productPriceDouble" required placeholder="e.g., 14,999/-" class="w-full bg-slate-950 rounded-xl border-slate-800 p-3.5 border text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 outline-none text-xs font-bold transition">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-amber-500 uppercase tracking-wider mb-1.5">Queen Price (INR)</label>
+                                <input type="text" id="productPriceQueen" required placeholder="e.g., 18,999/-" class="w-full bg-slate-950 rounded-xl border-slate-800 p-3.5 border text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 outline-none text-xs font-bold transition">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-amber-500 uppercase tracking-wider mb-1.5">King Price (INR)</label>
+                                <input type="text" id="productPriceKing" required placeholder="e.g., 22,999/-" class="w-full bg-slate-950 rounded-xl border-slate-800 p-3.5 border text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 outline-none text-xs font-bold transition">
+                            </div>
+                        </div>
+
+                        <!-- Gallery Image Upload Slots -->
+                        <div class="mb-6">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Mattress Photos (Upload from Gallery, Cropped 1:1)</label>
+                            <div class="grid grid-cols-3 gap-4">
+                                <!-- Slot 1 -->
+                                <div class="relative group aspect-square bg-slate-950 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition" id="uploadSlot1" onclick="triggerFileInput(1)">
+                                    <input type="file" id="productFile1" accept="image/*" class="hidden" onchange="openCropModal(1)">
+                                    <div class="text-center p-2 text-slate-500 group-hover:text-slate-300 transition" id="uploadText1">
+                                        <svg class="w-7 h-7 mx-auto mb-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                                        <span class="text-[10px] font-bold tracking-wider uppercase block">Primary</span>
+                                    </div>
+                                    <img id="imgPreview1" src="" alt="Primary preview" class="absolute inset-0 w-full h-full object-cover hidden">
+                                    <div id="uploadSpinner1" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center hidden">
+                                        <svg class="animate-spin h-6 w-6 text-amber-500" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                    </div>
+                                    <button type="button" onclick="deleteSlotImage(event, 1)" class="absolute top-2 right-2 bg-red-950/80 border border-red-800/80 text-red-400 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition hidden" id="deleteBtnSlot1">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                </div>
+
+                                <!-- Slot 2 -->
+                                <div class="relative group aspect-square bg-slate-950 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition" id="uploadSlot2" onclick="triggerFileInput(2)">
+                                    <input type="file" id="productFile2" accept="image/*" class="hidden" onchange="openCropModal(2)">
+                                    <div class="text-center p-2 text-slate-500 group-hover:text-slate-300 transition" id="uploadText2">
+                                        <svg class="w-7 h-7 mx-auto mb-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                                        <span class="text-[10px] font-bold tracking-wider uppercase block">Slide 2</span>
+                                    </div>
+                                    <img id="imgPreview2" src="" alt="Slide 2 preview" class="absolute inset-0 w-full h-full object-cover hidden">
+                                    <div id="uploadSpinner2" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center hidden">
+                                        <svg class="animate-spin h-6 w-6 text-amber-500" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                    </div>
+                                    <button type="button" onclick="deleteSlotImage(event, 2)" class="absolute top-2 right-2 bg-red-950/80 border border-red-800/80 text-red-400 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition hidden" id="deleteBtnSlot2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                </div>
+
+                                <!-- Slot 3 -->
+                                <div class="relative group aspect-square bg-slate-950 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition" id="uploadSlot3" onclick="triggerFileInput(3)">
+                                    <input type="file" id="productFile3" accept="image/*" class="hidden" onchange="openCropModal(3)">
+                                    <div class="text-center p-2 text-slate-500 group-hover:text-slate-300 transition" id="uploadText3">
+                                        <svg class="w-7 h-7 mx-auto mb-1" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                                        <span class="text-[10px] font-bold tracking-wider uppercase block">Slide 3</span>
+                                    </div>
+                                    <img id="imgPreview3" src="" alt="Slide 3 preview" class="absolute inset-0 w-full h-full object-cover hidden">
+                                    <div id="uploadSpinner3" class="absolute inset-0 bg-slate-950/80 flex items-center justify-center hidden">
+                                        <svg class="animate-spin h-6 w-6 text-amber-500" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                    </div>
+                                    <button type="button" onclick="deleteSlotImage(event, 3)" class="absolute top-2 right-2 bg-red-950/80 border border-red-800/80 text-red-400 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition hidden" id="deleteBtnSlot3">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Description</label>
+                            <textarea id="productDesc" rows="5" required placeholder="Outline core coir, memory foam layers, and orthopaedic structural properties..." class="w-full bg-slate-950 rounded-xl border-slate-800 p-4 border text-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm transition"></textarea>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button type="submit" id="submitBtn" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-6 py-3.5 rounded-xl font-black text-sm tracking-wide shadow-lg shadow-amber-500/10 hover:shadow-amber-500/20 transition">Save Product</button>
+                            <button type="button" onclick="resetForm()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-6 py-3.5 rounded-xl font-bold text-sm tracking-wide transition">Clear</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Active Inventory List -->
+                <div class="bg-slate-900 p-6 rounded-3xl shadow-xl border border-slate-800/80 flex flex-col max-h-[800px]">
+                    <div class="border-b border-slate-800 pb-4 mb-4">
+                        <h3 class="text-lg font-bold text-white">Active Inventory</h3>
+                        <p class="text-xs text-slate-400 mt-1">Listed products currently visible on shop catalog.</p>
+                    </div>
+
+                    <div id="adminInventoryList" class="flex-grow overflow-y-auto space-y-4 pr-1">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 1:1 Crop Modal -->
+    <div id="cropModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col items-center justify-center hidden p-4">
+        <div class="bg-slate-900 max-w-lg w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-800 flex flex-col">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+                <h4 class="text-sm font-bold text-amber-500 uppercase tracking-wider">Perfect 1:1 Crop Engine</h4>
+                <span class="text-xs text-slate-400 font-mono">Locks Frame Dimension</span>
+            </div>
+            <div class="p-6 bg-slate-950 flex justify-center items-center h-80 overflow-hidden">
+                <img id="croppingWorkspaceImage" class="max-w-full max-h-full block">
+            </div>
+            <div class="p-5 border-t border-slate-800 flex justify-end gap-3 bg-slate-900">
+                <button type="button" onclick="cancelCrop()" class="px-5 py-2.5 text-xs font-bold text-slate-400 hover:text-slate-200 transition">Cancel</button>
+                <button type="button" onclick="executeCropAndSave()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-2.5 rounded-xl text-xs transition shadow-lg shadow-amber-500/10">Crop & Fit Perfectly</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+
+    <script>
+        const placeholderImg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300' viewBox='0 0 300 300'><rect width='300' height='300' fill='%230f172a'/><text x='50%27 y='50%27 font-family='sans-serif' font-size='14' fill='%23475569' text-anchor='middle' dy='.3em'>No Photo Loaded</text></svg>";
+
+        let supabaseClient = null;
+        let products = [];
+        let uploadedImageUrls = ["", "", ""];
+        let activeCropperInstance = null;
+        let activeInputSlotNumber = null;
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function setBanner(message, isError = false) {
+            const el = document.getElementById('dashboardBanner');
+            if (!message) {
+                el.classList.add('hidden');
+                return;
+            }
+            el.textContent = message;
+            el.className = isError
+                ? "p-4 rounded-2xl text-xs font-semibold bg-red-950/60 border border-red-800/70 text-red-300"
+                : "p-4 rounded-2xl text-xs font-semibold bg-emerald-950/60 border border-emerald-800/70 text-emerald-300";
+        }
+
+        function showAuthState(session) {
+            document.getElementById('loadingView').classList.add('hidden');
+            const loginView = document.getElementById('loginView');
+            const dashboard = document.getElementById('adminDashboard');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            if (session && session.user) {
+                loginView.classList.add('hidden');
+                dashboard.classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+                document.getElementById('adminUserEmail').textContent = session.user.email || "";
+                loadAdminProducts();
+            } else {
+                dashboard.classList.add('hidden');
+                logoutBtn.classList.add('hidden');
+                loginView.classList.remove('hidden');
+                products = [];
+                document.getElementById('adminInventoryList').innerHTML = "";
+            }
+        }
+
+        async function initAdmin() {
+            try {
+                const res = await fetch('/api/config', { cache: 'no-store' });
+                if (!res.ok) throw new Error('Failed to load configuration.');
+                const { supabaseUrl, supabaseAnonKey } = await res.json();
+                if (!supabaseUrl || !supabaseAnonKey) {
+                    throw new Error('Supabase configuration is missing.');
+                }
+
+                supabaseClient = supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+                const { data: { session }, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+
+                showAuthState(session);
+
+                supabaseClient.auth.onAuthStateChange((_event, nextSession) => {
+                    showAuthState(nextSession);
+                });
+            } catch (err) {
+                document.getElementById('loadingView').classList.add('hidden');
+                document.getElementById('loginView').classList.remove('hidden');
+                const errBox = document.getElementById('loginError');
+                errBox.textContent = err.message || 'Unable to initialize authentication.';
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        async function signInAdmin(e) {
+            e.preventDefault();
+            if (!supabaseClient) return;
+
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            const errBox = document.getElementById('loginError');
+            const submitBtn = document.getElementById('loginSubmitBtn');
+
+            errBox.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing In...';
+
+            try {
+                const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                document.getElementById('loginForm').reset();
+            } catch (err) {
+                errBox.textContent = err.message || 'Invalid email or password.';
+                errBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Sign In';
+            }
+        }
+
+        async function logoutAdmin() {
+            if (!supabaseClient) return;
+            await supabaseClient.auth.signOut();
+            resetForm();
+            setBanner('');
+        }
+
+        async function loadAdminProducts() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('products')
+                    .select('*')
+                    .order('id', { ascending: false });
+
+                if (error) throw error;
+
+                products = (data || []).map(item => ({
+                    id: item.id.toString(),
+                    title: item.title,
+                    category: item.category || "BUFFALO ORIGINAL",
+                    price_single: item.price_single || item.price,
+                    price_double: item.price_double || "",
+                    price_queen: item.price_queen || "",
+                    price_king: item.price_king || "",
+                    price: item.price_single || item.price,
+                    desc: item.description,
+                    imgs: [item.img1 || "", item.img2 || "", item.img3 || ""]
+                }));
+                renderAdminInventoryList();
+            } catch (err) {
+                setBanner('Could not load products: ' + err.message, true);
+            }
+        }
+
+        function renderAdminInventoryList() {
+            const listContainer = document.getElementById('adminInventoryList');
+            listContainer.innerHTML = "";
+
+            if (products.length === 0) {
+                listContainer.innerHTML = `<p class="text-slate-500 text-center py-10 font-bold text-sm">No items in inventory.</p>`;
+                return;
+            }
+
+            products.forEach(p => {
+                const imgThumb = p.imgs[0] || placeholderImg;
+                const safeId = escapeHtml(p.id);
+                const safeTitle = escapeHtml(p.title);
+                const safePrice = escapeHtml(p.price);
+
+                listContainer.innerHTML += `
+                    <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl flex items-center justify-between shadow-md hover:border-slate-700 transition">
+                        <div class="flex items-center gap-4 overflow-hidden">
+                            <img class="h-12 w-12 rounded-xl object-cover flex-shrink-0 border border-slate-800" src="${escapeHtml(imgThumb)}" alt="${safeTitle}">
+                            <div class="overflow-hidden">
+                                <h4 class="text-sm font-bold text-white truncate max-w-[140px]">${safeTitle}</h4>
+                                <p class="text-xs text-amber-500 font-extrabold mt-1">₹${safePrice}</p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 ml-2">
+                            <button onclick="editProduct('${safeId}')" class="bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/10 px-3 py-1.5 rounded-xl text-xs font-bold transition">Modify</button>
+                            <button onclick="deleteProduct('${safeId}')" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/10 px-3 py-1.5 rounded-xl text-xs font-bold transition">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function triggerFileInput(slotNumber) {
+            if (!uploadedImageUrls[slotNumber - 1]) {
+                document.getElementById(`productFile${slotNumber}`).click();
+            }
+        }
+
+        function openCropModal(slotNumber) {
+            const inputElement = document.getElementById(`productFile${slotNumber}`);
+            const targetFile = inputElement.files[0];
+            if (!targetFile) return;
+
+            activeInputSlotNumber = slotNumber;
+            const fileReaderRef = new FileReader();
+
+            fileReaderRef.onload = function(event) {
+                const workspaceImage = document.getElementById('croppingWorkspaceImage');
+                workspaceImage.src = event.target.result;
+                document.getElementById('cropModal').classList.remove('hidden');
+
+                if (activeCropperInstance) activeCropperInstance.destroy();
+                activeCropperInstance = new Cropper(workspaceImage, {
+                    aspectRatio: 1,
+                    viewMode: 1,
+                    background: false,
+                    autoCropArea: 1
+                });
+            };
+            fileReaderRef.readAsDataURL(targetFile);
+        }
+
+        function cancelCrop() {
+            document.getElementById('cropModal').classList.add('hidden');
+            document.getElementById(`productFile${activeInputSlotNumber}`).value = "";
+            if (activeCropperInstance) activeCropperInstance.destroy();
+        }
+
+        async function uploadImageViaServer(base64Data) {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session || !session.access_token) {
+                throw new Error('Your session expired. Please sign in again.');
+            }
+
+            const res = await fetch('/api/upload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify({ image: base64Data })
+            });
+
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || !payload.url) {
+                throw new Error(payload.error || 'Image upload failed.');
+            }
+            return payload.url;
+        }
+
+        async function executeCropAndSave() {
+            if (!activeCropperInstance) return;
+
+            const finalCanvas = activeCropperInstance.getCroppedCanvas({
+                width: 800,
+                height: 800
+            });
+            const forcedSquareBase64 = finalCanvas.toDataURL('image/jpeg', 0.92);
+
+            document.getElementById('cropModal').classList.add('hidden');
+            activeCropperInstance.destroy();
+
+            const slot = activeInputSlotNumber;
+            const spinner = document.getElementById(`uploadSpinner${slot}`);
+            spinner.classList.remove('hidden');
+            setBanner('');
+
+            try {
+                const finalImageUrl = await uploadImageViaServer(forcedSquareBase64);
+                uploadedImageUrls[slot - 1] = finalImageUrl;
+
+                const previewImg = document.getElementById(`imgPreview${slot}`);
+                previewImg.src = finalImageUrl;
+                previewImg.classList.remove('hidden');
+
+                document.getElementById(`uploadText${slot}`).classList.add('hidden');
+                document.getElementById(`deleteBtnSlot${slot}`).classList.remove('hidden');
+            } catch (err) {
+                deleteSlotImage(null, slot);
+                setBanner(err.message, true);
+            } finally {
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function deleteSlotImage(event, slotNumber) {
+            if (event) event.stopPropagation();
+
+            uploadedImageUrls[slotNumber - 1] = "";
+            document.getElementById(`productFile${slotNumber}`).value = "";
+
+            const previewImg = document.getElementById(`imgPreview${slotNumber}`);
+            previewImg.src = "";
+            previewImg.classList.add('hidden');
+
+            document.getElementById(`uploadText${slotNumber}`).classList.remove('hidden');
+            document.getElementById(`deleteBtnSlot${slotNumber}`).classList.add('hidden');
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            if (!supabaseClient) return;
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) {
+                setBanner('Please sign in first.', true);
+                return;
+            }
+
+            const id = document.getElementById('productId').value;
+            const title = document.getElementById('productTitle').value.trim();
+            const category = document.getElementById('productCategory').value;
+            const priceSingle = document.getElementById('productPriceSingle').value.trim();
+            const priceDouble = document.getElementById('productPriceDouble').value.trim();
+            const priceQueen = document.getElementById('productPriceQueen').value.trim();
+            const priceKing = document.getElementById('productPriceKing').value.trim();
+            const desc = document.getElementById('productDesc').value.trim();
+
+            if (!id && !uploadedImageUrls[0]) {
+                setBanner('Please upload at least a primary thumbnail image.', true);
+                return;
+            }
+
+            const saveBtn = document.getElementById('submitBtn');
+            saveBtn.innerText = "Syncing...";
+            saveBtn.disabled = true;
+            setBanner('');
+
+            try {
+                const dbPayload = {
+                    title,
+                    category,
+                    price: priceSingle,
+                    price_single: priceSingle,
+                    price_double: priceDouble,
+                    price_queen: priceQueen,
+                    price_king: priceKing,
+                    description: desc,
+                    img1: uploadedImageUrls[0],
+                    img2: uploadedImageUrls[1],
+                    img3: uploadedImageUrls[2]
+                };
+
+                if (id) {
+                    const { error } = await supabaseClient
+                        .from('products')
+                        .update(dbPayload)
+                        .eq('id', parseInt(id, 10));
+                    if (error) throw error;
+                } else {
+                    const { error } = await supabaseClient
+                        .from('products')
+                        .insert([dbPayload]);
+                    if (error) throw error;
+                }
+
+                resetForm();
+                await loadAdminProducts();
+                setBanner('Product saved to database successfully.');
+            } catch (err) {
+                setBanner('Failed to save product: ' + err.message, true);
+            } finally {
+                saveBtn.innerText = document.getElementById('productId').value ? "Apply Corrections" : "Save Product";
+                saveBtn.disabled = false;
+            }
+        }
+
+        function editProduct(id) {
+            const p = products.find(prod => prod.id === id);
+            if (!p) return;
+
+            resetForm();
+            document.getElementById('productId').value = p.id;
+            document.getElementById('productTitle').value = p.title;
+            document.getElementById('productCategory').value = p.category || "BUFFALO ORIGINAL";
+            document.getElementById('productPriceSingle').value = p.price_single || p.price || "";
+            document.getElementById('productPriceDouble').value = p.price_double || "";
+            document.getElementById('productPriceQueen').value = p.price_queen || "";
+            document.getElementById('productPriceKing').value = p.price_king || "";
+            document.getElementById('productDesc').value = p.desc;
+
+            uploadedImageUrls = [...p.imgs];
+
+            for (let i = 1; i <= 3; i++) {
+                if (p.imgs[i - 1]) {
+                    const preview = document.getElementById(`imgPreview${i}`);
+                    preview.src = p.imgs[i - 1];
+                    preview.classList.remove('hidden');
+                    document.getElementById(`uploadText${i}`).classList.add('hidden');
+                    document.getElementById(`deleteBtnSlot${i}`).classList.remove('hidden');
+                }
+            }
+
+            document.getElementById('formTitle').innerText = "Modify Mattress Configuration";
+            document.getElementById('submitBtn').innerText = "Apply Corrections";
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function deleteProduct(id) {
+            if (!supabaseClient) return;
+            if (!confirm("Confirm removal of this model from the live catalog?")) return;
+
+            setBanner('');
+            try {
+                const { error } = await supabaseClient
+                    .from('products')
+                    .delete()
+                    .eq('id', parseInt(id, 10));
+                if (error) throw error;
+
+                await loadAdminProducts();
+                setBanner('Product removed from database.');
+            } catch (err) {
+                setBanner('Failed to delete product: ' + err.message, true);
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('productForm').reset();
+            document.getElementById('productId').value = "";
+            uploadedImageUrls = ["", "", ""];
+
+            for (let i = 1; i <= 3; i++) {
+                deleteSlotImage(null, i);
+            }
+
+            document.getElementById('formTitle').innerText = "Create New Mattress Entry";
+            document.getElementById('submitBtn').innerText = "Save Product";
+        }
+
+        window.addEventListener('DOMContentLoaded', initAdmin);
+    </script>
+</body>
+</html>
