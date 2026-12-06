@@ -1,0 +1,14 @@
+# Cloudflare Pages _redirects
+#
+# Notes for gonemattress.in:
+# 1. Real files at the root (googlef873995291e768c0.html, sitemap.xml, robots.txt,
+#    admin/index.html, images) are served directly without being overridden.
+# 2. SPA fallback to /index.html works automatically in Cloudflare Pages when no
+#    root 404.html file exists (do NOT add a catch-all "/* /index.html 200" rule,
+#    because Cloudflare Pages evaluates _redirects even for matching static files).
+# 3. Whole-domain and protocol 301 redirects (http:// and gonemattress.in ->
+#    https://www.gonemattress.in) are configured at the Cloudflare zone edge via
+#    "Always Use HTTPS" and a Cloudflare Redirect Rule / Bulk Redirect.
+#
+# Add any future path-to-path redirects below, for example:
+# /old-page /new-page 301
