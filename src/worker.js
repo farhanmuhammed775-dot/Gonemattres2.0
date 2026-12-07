@@ -188,6 +188,15 @@ export default {
       return handleUpload(request, env);
     }
 
+    if (/^\/google[a-z0-9]+\.html$/i.test(url.pathname) && env.ASSETS) {
+      const assetUrl = new URL(request.url);
+      assetUrl.pathname = url.pathname.replace(/\.html$/i, '');
+      const assetResponse = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+      if (assetResponse.status === 200) {
+        return assetResponse;
+      }
+    }
+
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
