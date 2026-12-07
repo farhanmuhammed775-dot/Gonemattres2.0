@@ -27,7 +27,6 @@ const requiredOutputs = [
   'robots.txt',
   '_headers',
   '_redirects',
-  '_routes.json',
 ];
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -47,18 +46,6 @@ for (const dir of dirsToCopy) {
   }
 }
 
-const routesConfig = {
-  version: 1,
-  include: ['/api/*'],
-  exclude: [],
-};
-
-fs.writeFileSync(
-  path.join(outDir, '_routes.json'),
-  JSON.stringify(routesConfig, null, 2) + '\n',
-  'utf8'
-);
-
 for (const relPath of requiredOutputs) {
   const fullPath = path.join(outDir, relPath);
   if (!fs.existsSync(fullPath)) {
@@ -66,4 +53,4 @@ for (const relPath of requiredOutputs) {
   }
 }
 
-console.log('Cloudflare Pages build completed cleanly into dist/.');
+console.log('Cloudflare build completed cleanly into dist/.');

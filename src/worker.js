@@ -6,6 +6,38 @@ async function sha1Hex(input) {
     .join('');
 }
 
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+  return Response.json(payload, {
+    status,
+    headers: {
+      'X-Robots-Tag': 'noindex, nofollow',
+      ...extraHeaders,
+    },
+  });
+}
+
+function handleConfig(request, env) {
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'GET' });
+  }
+
+  const supabaseUrl =
+    env.SUPABASE_URL ||
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    'https://meriwnifcaevgshgdxaq.supabase.co';
+
+  const supabaseAnonKey =
+    env.SUPABASE_ANON_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    'sb_publishable_qjobZ3qj7PbkIAUO_CjVfg_Iz4mLDCi';
+
+  return jsonResponse(
+    { supabaseUrl, supabaseAnonKey },
+    200,
+    { 'Cache-Control': 'no-store' }
+  );
+}
+
 async function verifyAdminUser(authHeader, env) {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return { ok: false, status: 401, error: 'Missing authentication token.' };
@@ -58,21 +90,22 @@ async function verifyAdminUser(authHeader, env) {
   return { ok: true, user };
 }
 
-export async function onRequestPost({ request, env }) {
+async function handleUpload(request, env) {
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+  }
+
   try {
     const auth = await verifyAdminUser(request.headers.get('authorization'), env);
     if (!auth.ok) {
-      return Response.json(
-        { error: auth.error },
-        { status: auth.status, headers: { 'X-Robots-Tag': 'noindex, nofollow' } }
-      );
+      return jsonResponse({ error: auth.error }, auth.status);
     }
 
     let body;
     try {
       body = await request.json();
     } catch {
-      return Response.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid JSON request body.' }, 400);
     }
 
     const image = body && body.image;
@@ -80,7 +113,7 @@ export async function onRequestPost({ request, env }) {
       typeof image !== 'string' ||
       !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)
     ) {
-      return Response.json({ error: 'Invalid image payload.' }, { status: 400 });
+      return jsonResponse({ error: 'Invalid image payload.' }, 400);
     }
 
     const cloudName = env.CLOUDINARY_CLOUD_NAME;
@@ -89,9 +122,9 @@ export async function onRequestPost({ request, env }) {
     const uploadPreset = env.CLOUDINARY_UPLOAD_PRESET;
 
     if (!cloudName || (!(apiKey && apiSecret) && !uploadPreset)) {
-      return Response.json(
-        { error: 'Cloudinary environment variables are not configured in Cloudflare Pages.' },
-        { status: 500 }
+      return jsonResponse(
+        { error: 'Cloudinary environment variables are not configured in Cloudflare Workers.' },
+        500
       );
     }
 
@@ -128,22 +161,37 @@ export async function onRequestPost({ request, env }) {
       const msg =
         (cloudData && cloudData.error && cloudData.error.message) ||
         'Cloudinary upload failed.';
-      return Response.json({ error: msg }, { status: 502 });
+      return jsonResponse({ error: msg }, 502);
     }
 
-    return Response.json(
-      { url: cloudData.secure_url },
-      { status: 200, headers: { 'X-Robots-Tag': 'noindex, nofollow' } }
-    );
+    return jsonResponse({ url: cloudData.secure_url }, 200);
   } catch (err) {
-    console.error('Upload error:', err);
-    return Response.json({ error: 'Failed to process image upload.' }, { status: 500 });
+    console.error(
+      JSON.stringify({
+        message: 'Upload handler failed',
+        error: err instanceof Error ? err.message : String(err),
+      })
+    );
+    return jsonResponse({ error: 'Failed to process image upload.' }, 500);
   }
 }
 
-export async function onRequest() {
-  return Response.json(
-    { error: 'Method not allowed' },
-    { status: 405, headers: { Allow: 'POST' } }
-  );
-}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/config') {
+      return handleConfig(request, env);
+    }
+
+    if (url.pathname === '/api/upload') {
+      return handleUpload(request, env);
+    }
+
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
+    return new Response('Not found', { status: 404 });
+  },
+};
