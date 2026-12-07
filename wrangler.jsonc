@@ -1,5 +1,5 @@
 {
-  "name": "gonemattress",
+  "name": "gonemattres2-0",
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat"],
