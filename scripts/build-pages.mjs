@@ -6,6 +6,9 @@ const outDir = path.join(rootDir, 'dist');
 
 const filesToCopy = [
   'index.html',
+  'favicon.ico',
+  'favicon-192x192.png',
+  'apple-touch-icon.png',
   'googlef873995291e768c0.html',
   'google434c103267a71873.html',
   'sitemap.xml',
@@ -22,6 +25,9 @@ const dirsToCopy = ['admin'];
 const requiredOutputs = [
   'index.html',
   'admin/index.html',
+  'favicon.ico',
+  'favicon-192x192.png',
+  'apple-touch-icon.png',
   'googlef873995291e768c0.html',
   'sitemap.xml',
   'robots.txt',
